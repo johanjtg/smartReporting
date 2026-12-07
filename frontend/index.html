@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ABN AMRO Smart Reporting</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="header-inner">
+        <div class="logo">
+            <span class="logo-box">ABN</span>
+            <span class="logo-text">AMRO</span>
+        </div>
+        <div class="header-title">Smart Financial Reporting</div>
+    </div>
+</header>
+
+<main>
+    <!-- Suggested questions -->
+    <section class="suggestions">
+        <h3>Ask about your finances</h3>
+        <div class="chips">
+            <button class="chip" onclick="askQuestion('How much did I spend on groceries last month?')">🛒 Groceries spend</button>
+            <button class="chip" onclick="askQuestion('What are my top 3 spending categories?')">📊 Top categories</button>
+            <button class="chip" onclick="askQuestion('Am I saving enough to buy a house?')">🏠 Home goal</button>
+            <button class="chip" onclick="askQuestion('Where can I cut costs to save more?')">💡 Save more</button>
+            <button class="chip" onclick="askQuestion('How does my spending compare month to month?')">📈 Trends</button>
+            <button class="chip" onclick="askQuestion('How much do I spend on subscriptions?')">📱 Subscriptions</button>
+        </div>
+    </section>
+
+    <!-- Chat window -->
+    <section class="chat-section">
+        <div class="chat-window" id="chatWindow">
+            <div class="message assistant">
+                <div class="avatar">AI</div>
+                <div class="bubble">
+                    Hi! I'm your ABN AMRO financial assistant. I can analyse your recent transactions and help you understand your spending, savings, and financial goals.<br><br>
+                    What would you like to know?
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input-row">
+            <input
+                type="text"
+                id="questionInput"
+                placeholder="Ask anything about your finances…"
+                onkeydown="if(event.key==='Enter') sendQuestion()"
+            />
+            <button class="btn-send" onclick="sendQuestion()">Send</button>
+        </div>
+    </section>
+
+    <!-- Report section -->
+    <section class="report-section">
+        <h3>Generate your personalised report</h3>
+        <p>Get a full AI-powered PDF with spending analysis, insights, and your home purchase projection.</p>
+        <div class="report-buttons">
+            <button class="btn-primary" onclick="generateReport()">
+                📄 Download PDF Report
+            </button>
+            <button class="btn-secondary" onclick="loadAnalysis()">
+                📊 View Analysis
+            </button>
+        </div>
+        <div id="analysisPanel" class="analysis-panel hidden"></div>
+    </section>
+</main>
+
+<footer>
+    ABN AMRO Hackathon 2024 — Smart Reporting Demo &nbsp;|&nbsp; Not real financial advice
+</footer>
+
+<div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <p id="loadingText">Thinking…</p>
+</div>
+
+<script src="chat.js"></script>
+</body>
+</html>

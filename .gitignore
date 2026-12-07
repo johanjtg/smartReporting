@@ -1,0 +1,7 @@
+.env
+*.jar
+target/
+backend/target/
+.idea/
+*.iml
+.DS_Store
