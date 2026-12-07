@@ -1,7 +1,8 @@
 // ── Config ────────────────────────────────────────────────
-// Change this to your deployed backend URL.
-// When running locally: http://localhost:8080
-const API_BASE = window.BACKEND_URL || 'http://localhost:8080';
+// Local dev:   http://localhost:8080
+// Azure:       https://smart-reporting-api.victoriouscoast-02d90a6a.westeurope.azurecontainerapps.io
+const API_BASE = window.BACKEND_URL
+    || 'https://smart-reporting-api.victoriouscoast-02d90a6a.westeurope.azurecontainerapps.io';
 
 // ── Helpers ───────────────────────────────────────────────
 const chatWindow     = document.getElementById('chatWindow');
