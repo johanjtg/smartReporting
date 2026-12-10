@@ -1,5 +1,5 @@
 const API_BASE = window.BACKEND_URL
-    || 'https://smart-reporting-api.victoriouscoast-02d90a6a.westeurope.azurecontainerapps.io';
+    || 'https://smartreporting.edcwd6eygdgdachq.swedencentral-01azurewebsites.net';
 
 const ICONS = {
     Income:        { emoji: '💰', cls: 'icon-income' },
