@@ -6,11 +6,11 @@
     <title>Smart Reporting — ABN AMRO</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- Top nav -->
 <nav class="topnav">
     <div class="topnav-left">
         <div class="logo">
@@ -29,7 +29,7 @@
     <!-- Search hero -->
     <section class="hero">
         <p class="hero-label">Ask your finances anything</p>
-        <div class="search-bar" id="searchBar">
+        <div class="search-bar">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
             </svg>
@@ -42,28 +42,28 @@
             />
             <button class="search-btn" onclick="runSearch()">Ask</button>
         </div>
-
-        <!-- Suggestion pills -->
         <div class="pills">
             <button class="pill" onclick="fillAndSearch('How much did I spend on groceries?')">Groceries</button>
             <button class="pill" onclick="fillAndSearch('What are my top spending categories?')">Top categories</button>
-            <button class="pill" onclick="fillAndSearch('Am I on track to buy a house?')">Home goal</button>
+            <button class="pill" onclick="fillAndSearch('Am I saving enough to buy a house?')">Home goal</button>
             <button class="pill" onclick="fillAndSearch('Where can I save more money?')">Save more</button>
             <button class="pill" onclick="fillAndSearch('How much do I spend on subscriptions?')">Subscriptions</button>
         </div>
     </section>
 
-    <!-- AI answer panel (hidden until search) -->
+    <!-- AI answer -->
     <section class="answer-panel hidden" id="answerPanel">
         <div class="answer-header">
             <div class="answer-avatar">AI</div>
             <span class="answer-question" id="answerQuestion"></span>
         </div>
         <div class="answer-body" id="answerBody"></div>
+        <div class="followups hidden" id="followUps"></div>
         <button class="btn-pdf" onclick="generateReport()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14,2 14,8 20,8"/><line x1="12" y1="18" x2="12" y2="12"/>
+                <polyline points="14,2 14,8 20,8"/>
+                <line x1="12" y1="18" x2="12" y2="12"/>
                 <polyline points="9,15 12,18 15,15"/>
             </svg>
             Download full PDF report
@@ -71,21 +71,21 @@
     </section>
 
     <!-- Customer + KPIs -->
-    <section class="customer-section" id="customerSection">
+    <section class="customer-section">
         <div class="customer-header">
             <div class="customer-avatar" id="customerAvatar">AV</div>
             <div>
                 <div class="customer-name" id="customerName">Loading…</div>
-                <div class="customer-period" id="customerPeriod">September – November 2024</div>
+                <div class="customer-period">September – November 2024</div>
             </div>
         </div>
-        <div class="kpi-row" id="kpiRow">
+        <div class="kpi-row">
             <div class="kpi-card">
-                <div class="kpi-label">Total Income</div>
+                <div class="kpi-label">Monthly Income</div>
                 <div class="kpi-value green" id="kpiIncome">—</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">Total Expenses</div>
+                <div class="kpi-label">Monthly Expenses</div>
                 <div class="kpi-value red" id="kpiExpenses">—</div>
             </div>
             <div class="kpi-card">
@@ -99,12 +99,36 @@
         </div>
     </section>
 
-    <!-- Transactions list -->
+    <!-- Charts row -->
+    <div class="charts-row">
+        <section class="chart-card">
+            <h3>Spending by category</h3>
+            <div class="chart-wrap">
+                <canvas id="donutChart"></canvas>
+            </div>
+        </section>
+        <section class="chart-card">
+            <h3>Monthly breakdown</h3>
+            <div class="chart-wrap">
+                <canvas id="barChart"></canvas>
+            </div>
+        </section>
+    </div>
+
+    <!-- Payment alerts -->
+    <section class="alerts-section">
+        <h3>Payment intelligence</h3>
+        <div class="alerts-list" id="alertsList">
+            <div class="alert-loading">Scanning your payments…</div>
+        </div>
+    </section>
+
+    <!-- Transactions -->
     <section class="transactions-section">
         <div class="section-header">
             <h2>Transactions</h2>
             <div class="filter-row">
-                <input type="text" id="txSearch" placeholder="Filter transactions…" oninput="filterTransactions()" />
+                <input type="text" id="txSearch" placeholder="Filter…" oninput="filterTransactions()"/>
                 <select id="txCategory" onchange="filterTransactions()">
                     <option value="">All categories</option>
                 </select>
@@ -121,7 +145,6 @@
     ABN AMRO Hackathon 2024 &nbsp;·&nbsp; Smart Reporting Demo &nbsp;·&nbsp; Not real financial advice
 </footer>
 
-<!-- Spinner overlay -->
 <div id="loadingOverlay" class="loading-overlay hidden">
     <div class="spinner"></div>
     <p id="loadingText">Thinking…</p>

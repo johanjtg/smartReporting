@@ -18,9 +18,8 @@ public class ChatController {
 
     @PostMapping
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
-        String answer = aiService.chat(request.getQuestion(), mockDataService.getTransactions());
-        return ResponseEntity.ok(ChatResponse.builder()
-            .answer(answer)
-            .build());
+        return ResponseEntity.ok(
+            aiService.chat(request.getQuestion(), mockDataService.getTransactions())
+        );
     }
 }
