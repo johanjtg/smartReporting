@@ -3,78 +3,125 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ABN AMRO Smart Reporting</title>
+    <title>Smart Reporting — ABN AMRO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
-    <div class="header-inner">
+<!-- Top nav -->
+<nav class="topnav">
+    <div class="topnav-left">
         <div class="logo">
             <span class="logo-box">ABN</span>
-            <span class="logo-text">AMRO</span>
+            <span class="logo-amro">AMRO</span>
         </div>
-        <div class="header-title">Smart Financial Reporting</div>
+        <span class="nav-product">Smart Reporting</span>
     </div>
-</header>
+    <div class="topnav-right">
+        <span class="nav-tag">Hackathon Demo</span>
+    </div>
+</nav>
 
 <main>
-    <!-- Suggested questions -->
-    <section class="suggestions">
-        <h3>Ask about your finances</h3>
-        <div class="chips">
-            <button class="chip" onclick="askQuestion('How much did I spend on groceries last month?')">🛒 Groceries spend</button>
-            <button class="chip" onclick="askQuestion('What are my top 3 spending categories?')">📊 Top categories</button>
-            <button class="chip" onclick="askQuestion('Am I saving enough to buy a house?')">🏠 Home goal</button>
-            <button class="chip" onclick="askQuestion('Where can I cut costs to save more?')">💡 Save more</button>
-            <button class="chip" onclick="askQuestion('How does my spending compare month to month?')">📈 Trends</button>
-            <button class="chip" onclick="askQuestion('How much do I spend on subscriptions?')">📱 Subscriptions</button>
-        </div>
-    </section>
 
-    <!-- Chat window -->
-    <section class="chat-section">
-        <div class="chat-window" id="chatWindow">
-            <div class="message assistant">
-                <div class="avatar">AI</div>
-                <div class="bubble">
-                    Hi! I'm your ABN AMRO financial assistant. I can analyse your recent transactions and help you understand your spending, savings, and financial goals.<br><br>
-                    What would you like to know?
-                </div>
-            </div>
-        </div>
-
-        <div class="chat-input-row">
+    <!-- Search hero -->
+    <section class="hero">
+        <p class="hero-label">Ask your finances anything</p>
+        <div class="search-bar" id="searchBar">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
             <input
                 type="text"
-                id="questionInput"
-                placeholder="Ask anything about your finances…"
-                onkeydown="if(event.key==='Enter') sendQuestion()"
+                id="searchInput"
+                placeholder="e.g. How much did I spend on food last month?"
+                autocomplete="off"
+                onkeydown="if(event.key==='Enter') runSearch()"
             />
-            <button class="btn-send" onclick="sendQuestion()">Send</button>
+            <button class="search-btn" onclick="runSearch()">Ask</button>
+        </div>
+
+        <!-- Suggestion pills -->
+        <div class="pills">
+            <button class="pill" onclick="fillAndSearch('How much did I spend on groceries?')">Groceries</button>
+            <button class="pill" onclick="fillAndSearch('What are my top spending categories?')">Top categories</button>
+            <button class="pill" onclick="fillAndSearch('Am I on track to buy a house?')">Home goal</button>
+            <button class="pill" onclick="fillAndSearch('Where can I save more money?')">Save more</button>
+            <button class="pill" onclick="fillAndSearch('How much do I spend on subscriptions?')">Subscriptions</button>
         </div>
     </section>
 
-    <!-- Report section -->
-    <section class="report-section">
-        <h3>Generate your personalised report</h3>
-        <p>Get a full AI-powered PDF with spending analysis, insights, and your home purchase projection.</p>
-        <div class="report-buttons">
-            <button class="btn-primary" onclick="generateReport()">
-                📄 Download PDF Report
-            </button>
-            <button class="btn-secondary" onclick="loadAnalysis()">
-                📊 View Analysis
-            </button>
+    <!-- AI answer panel (hidden until search) -->
+    <section class="answer-panel hidden" id="answerPanel">
+        <div class="answer-header">
+            <div class="answer-avatar">AI</div>
+            <span class="answer-question" id="answerQuestion"></span>
         </div>
-        <div id="analysisPanel" class="analysis-panel hidden"></div>
+        <div class="answer-body" id="answerBody"></div>
+        <button class="btn-pdf" onclick="generateReport()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14,2 14,8 20,8"/><line x1="12" y1="18" x2="12" y2="12"/>
+                <polyline points="9,15 12,18 15,15"/>
+            </svg>
+            Download full PDF report
+        </button>
     </section>
+
+    <!-- Customer + KPIs -->
+    <section class="customer-section" id="customerSection">
+        <div class="customer-header">
+            <div class="customer-avatar" id="customerAvatar">AV</div>
+            <div>
+                <div class="customer-name" id="customerName">Loading…</div>
+                <div class="customer-period" id="customerPeriod">September – November 2024</div>
+            </div>
+        </div>
+        <div class="kpi-row" id="kpiRow">
+            <div class="kpi-card">
+                <div class="kpi-label">Total Income</div>
+                <div class="kpi-value green" id="kpiIncome">—</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Total Expenses</div>
+                <div class="kpi-value red" id="kpiExpenses">—</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Net Savings</div>
+                <div class="kpi-value" id="kpiSavings">—</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Top Category</div>
+                <div class="kpi-value neutral" id="kpiTop">—</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Transactions list -->
+    <section class="transactions-section">
+        <div class="section-header">
+            <h2>Transactions</h2>
+            <div class="filter-row">
+                <input type="text" id="txSearch" placeholder="Filter transactions…" oninput="filterTransactions()" />
+                <select id="txCategory" onchange="filterTransactions()">
+                    <option value="">All categories</option>
+                </select>
+            </div>
+        </div>
+        <div class="tx-list" id="txList">
+            <div class="tx-loading">Loading transactions…</div>
+        </div>
+    </section>
+
 </main>
 
 <footer>
-    ABN AMRO Hackathon 2024 — Smart Reporting Demo &nbsp;|&nbsp; Not real financial advice
+    ABN AMRO Hackathon 2024 &nbsp;·&nbsp; Smart Reporting Demo &nbsp;·&nbsp; Not real financial advice
 </footer>
 
+<!-- Spinner overlay -->
 <div id="loadingOverlay" class="loading-overlay hidden">
     <div class="spinner"></div>
     <p id="loadingText">Thinking…</p>
