@@ -21,6 +21,7 @@ const CHART_COLORS = [
 let allTransactions = [];
 let donutChart = null;
 let barChart   = null;
+let sessionHistory = [];   // tracks {q, a} pairs for personalised PDF
 
 window.addEventListener('DOMContentLoaded', () => {
     Promise.all([loadTransactions(), loadAnalysis(), loadAlerts()]);
@@ -213,9 +214,13 @@ async function runSearch() {
         const data = await res.json();
 
         questionEl.textContent = `"${q}"`;
-        bodyEl.innerHTML = (data.answer || '')
+        const answer = data.answer || '';
+        bodyEl.innerHTML = answer
             .replace(/\n/g, '<br>')
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+        // Record Q&A for personalised PDF
+        sessionHistory.push({ q, a: answer });
 
         // Follow-ups
         fuEl.innerHTML = '';
@@ -250,7 +255,11 @@ async function generateReport() {
     overlay.classList.remove('hidden');
     document.getElementById('loadingText').textContent = 'Generating your report…';
     try {
-        const res  = await fetch(`${API_BASE}/api/report`);
+        const res  = await fetch(`${API_BASE}/api/report`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ questions: sessionHistory })
+        });
         const blob = await res.blob();
         const url  = URL.createObjectURL(blob);
         const a    = document.createElement('a');
