@@ -1,6 +1,8 @@
 package com.abnamro.smartreporting.service;
 
+import com.abnamro.smartreporting.model.ChatResponse;
 import com.abnamro.smartreporting.model.Transaction;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.azure.openai.AzureOpenAiChatModel;
@@ -20,69 +22,107 @@ import java.util.stream.Collectors;
 public class AiService {
 
     private final AzureOpenAiChatModel chatModel;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final String SYSTEM_PROMPT = """
-        You are a friendly and insightful personal finance advisor for ABN AMRO bank.
-        You help retail customers understand their spending habits and reach their financial goals.
-        Be concise, warm, and use specific numbers from the data.
-        Always respond in English. Use € for amounts.
+        You are a proactive personal finance coach for ABN AMRO bank.
+        You help retail customers understand their finances and reach their goals.
+        Be concise, warm, and use specific numbers. Always respond in English. Use € for amounts.
+        Never end your answer with generic phrases like "Let me know if you need help".
         """;
 
     /**
-     * Answer a free-form question about the customer's finances.
+     * Answer a question, goal-aware, and return follow-up suggestions.
      */
-    public String chat(String question, List<Transaction> transactions) {
-        String transactionSummary = buildTransactionSummary(transactions);
+    public ChatResponse chat(String question, String goal, List<Transaction> transactions) {
+        String txSummary  = buildTransactionSummary(transactions);
+        String goalClause = (goal != null && !goal.isBlank())
+            ? "The customer's financial goal is: " + goal + ".\n" : "";
 
         String userContent = """
-            Here is the customer's recent transaction history:
-
+            %s
+            Transaction history:
             %s
 
-            Customer question: %s
-            """.formatted(transactionSummary, question);
+            Question: %s
 
-        Prompt prompt = new Prompt(List.of(
-            new SystemMessage(SYSTEM_PROMPT),
-            new UserMessage(userContent)
-        ));
+            Respond in this exact JSON format (no markdown, no code block):
+            {
+              "answer": "your answer here",
+              "followUps": ["follow-up question 1", "follow-up question 2", "follow-up question 3"]
+            }
 
-        return chatModel.call(prompt).getResult().getOutput().getText();
+            Follow-up questions must be short (max 8 words), specific to the answer, and relevant to the goal if set.
+            """.formatted(goalClause, txSummary, question);
+
+        String raw = callModel(userContent);
+
+        try {
+            // strip accidental markdown fences
+            String json = raw.replaceAll("```json|```", "").trim();
+            var node = objectMapper.readTree(json);
+            String answer = node.get("answer").asText();
+            List<String> followUps = objectMapper.convertValue(
+                node.get("followUps"),
+                objectMapper.getTypeFactory().constructCollectionType(List.class, String.class)
+            );
+            return ChatResponse.builder().answer(answer).followUps(followUps).build();
+        } catch (Exception e) {
+            log.warn("Could not parse structured response, returning raw text");
+            return ChatResponse.builder().answer(raw).followUps(List.of()).build();
+        }
     }
 
     /**
-     * Generate a narrative summary of spending insights.
+     * Generate proactive insights — not asked for, surfaced automatically.
      */
-    public String generateInsights(List<Transaction> transactions,
-                                   BigDecimal totalIncome,
-                                   BigDecimal totalExpenses,
-                                   BigDecimal netSavings,
-                                   Map<String, BigDecimal> spendingByCategory) {
-
+    public String generateProactiveInsights(List<Transaction> transactions,
+                                            BigDecimal totalIncome,
+                                            BigDecimal totalExpenses,
+                                            BigDecimal netSavings,
+                                            Map<String, BigDecimal> spendingByCategory,
+                                            String goal) {
         String categoryBreakdown = spendingByCategory.entrySet().stream()
             .sorted(Map.Entry.<String, BigDecimal>comparingByValue().reversed())
             .map(e -> "- %s: €%.2f".formatted(e.getKey(), e.getValue()))
             .collect(Collectors.joining("\n"));
 
+        String goalClause = (goal != null && !goal.isBlank())
+            ? "Customer goal: " + goal + "\n" : "";
+
         String prompt = """
-            Analyse the following financial summary and write 3-4 sentences of key insights.
-            Focus on spending patterns, unusual items, and positive behaviours.
-
-            Period: September – November 2024
-            Total income: €%.2f
-            Total expenses: €%.2f
-            Net savings: €%.2f
-
-            Spending by category:
             %s
-            """.formatted(totalIncome, totalExpenses, netSavings, categoryBreakdown);
+            Period: September – November 2024
+            Monthly income: €%.2f | Monthly expenses: €%.2f | Net savings: €%.2f
 
-        return callModel(prompt);
+            Spending by category (3 months total):
+            %s
+
+            Give exactly 3 short proactive insights the customer did NOT ask for.
+            Each insight must be 1 sentence, start with an emoji, mention a specific number,
+            and be relevant to the customer's goal if set.
+            Format as JSON array: ["insight 1", "insight 2", "insight 3"]
+            No markdown, no code block.
+            """.formatted(goalClause, totalIncome, totalExpenses, netSavings, categoryBreakdown);
+
+        String raw = callModel(prompt);
+        try {
+            String json = raw.replaceAll("```json|```", "").trim();
+            return json; // returned as-is, frontend parses it
+        } catch (Exception e) {
+            return "[]";
+        }
     }
 
-    /**
-     * Generate personalised savings advice.
-     */
+    public String generateInsights(List<Transaction> transactions,
+                                   BigDecimal totalIncome,
+                                   BigDecimal totalExpenses,
+                                   BigDecimal netSavings,
+                                   Map<String, BigDecimal> spendingByCategory) {
+        return generateProactiveInsights(transactions, totalIncome, totalExpenses,
+            netSavings, spendingByCategory, null);
+    }
+
     public String generateSavingsAdvice(List<Transaction> transactions,
                                         Map<String, BigDecimal> spendingByCategory,
                                         BigDecimal netSavings) {
@@ -91,36 +131,23 @@ public class AiService {
             .map(e -> "- %s: €%.2f".formatted(e.getKey(), e.getValue()))
             .collect(Collectors.joining("\n"));
 
-        String prompt = """
-            Based on this customer's spending, give 2-3 specific, actionable savings tips.
-            Be friendly and constructive. Mention specific amounts they could save.
-
-            Current net savings per month: €%.2f
-
-            Spending by category (3 months total):
+        return callModel("""
+            Based on this spending, give 2-3 specific actionable savings tips with exact amounts.
+            Monthly net savings: €%.2f
+            Spending (3 months total):
             %s
-            """.formatted(netSavings.divide(BigDecimal.valueOf(3), 2, java.math.RoundingMode.HALF_UP), categoryBreakdown);
-
-        return callModel(prompt);
+            """.formatted(
+                netSavings.divide(BigDecimal.valueOf(3), 2, java.math.RoundingMode.HALF_UP),
+                categoryBreakdown));
     }
 
-    /**
-     * Project how long until the customer can reach a home purchase goal.
-     */
     public String generateGoalProjection(BigDecimal netSavings) {
-        BigDecimal monthlySavings = netSavings.divide(BigDecimal.valueOf(3), 2, java.math.RoundingMode.HALF_UP);
-
-        String prompt = """
-            A customer saves approximately €%.2f per month.
-            Assume they need €25,000 for a house down payment in Amsterdam.
-
-            Calculate and explain in 2-3 sentences:
-            1. How long until they reach €25,000 at current rate
-            2. What monthly savings amount would reach it in 3 years
-            3. One specific change that could help them get there faster
-            """.formatted(monthlySavings);
-
-        return callModel(prompt);
+        BigDecimal monthly = netSavings.divide(BigDecimal.valueOf(3), 2, java.math.RoundingMode.HALF_UP);
+        return callModel("""
+            Customer saves €%.2f/month. They need €25,000 for a house down payment in Amsterdam.
+            In 2-3 sentences: how long to reach it, what monthly amount hits it in 3 years,
+            and one specific change to get there faster.
+            """.formatted(monthly));
     }
 
     // --- helpers ---
@@ -128,11 +155,9 @@ public class AiService {
     private String buildTransactionSummary(List<Transaction> transactions) {
         return transactions.stream()
             .map(t -> "[%s] %s %s€%.2f (%s)".formatted(
-                t.getDate(),
-                t.getMerchant(),
+                t.getDate(), t.getMerchant(),
                 t.getAmount().compareTo(BigDecimal.ZERO) > 0 ? "+" : "",
-                t.getAmount(),
-                t.getCategory()))
+                t.getAmount(), t.getCategory()))
             .collect(Collectors.joining("\n"));
     }
 
