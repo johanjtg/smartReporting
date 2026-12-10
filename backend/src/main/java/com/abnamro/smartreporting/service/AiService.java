@@ -141,6 +141,25 @@ public class AiService {
         return callModel(prompt);
     }
 
+    /**
+     * Generate a short session intro (2 sentences max) based on what the user asked.
+     */
+    public String generateSessionIntro(List<com.abnamro.smartreporting.model.ReportRequest.ConversationItem> questions) {
+        if (questions == null || questions.isEmpty()) return null;
+
+        String topics = questions.stream()
+            .map(item -> "- " + item.getQ())
+            .collect(Collectors.joining("\n"));
+
+        return callModel("""
+            A customer asked these questions during their financial review session:
+            %s
+
+            Write exactly 2 sentences summarising what they focused on.
+            Be specific, use plain language, no fluff.
+            """.formatted(topics));
+    }
+
     // --- helpers ---
 
     private String buildTransactionSummary(List<Transaction> transactions) {
