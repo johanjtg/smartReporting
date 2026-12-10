@@ -1,5 +1,5 @@
 const API_BASE = window.BACKEND_URL
-    || 'https://smartreporting.edcwd6eygdgdachq.swedencentral-01.azurewebsites.net';
+    || 'https://smartreporting-edcwd6eygdgdachq.swedencentral-01.azurewebsites.net';
 
 const ICONS = {
     Income:        { emoji: '💰', cls: 'icon-income' },
