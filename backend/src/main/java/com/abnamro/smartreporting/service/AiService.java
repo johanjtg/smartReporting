@@ -142,6 +142,48 @@ public class AiService {
     }
 
     /**
+     * Extract category/date filters from session questions.
+     * Returns a ReportFilter; fields are null if no filter applies.
+     */
+    public com.abnamro.smartreporting.model.ReportFilter extractFilters(
+            List<com.abnamro.smartreporting.model.ReportRequest.ConversationItem> questions) {
+
+        if (questions == null || questions.isEmpty()) return new com.abnamro.smartreporting.model.ReportFilter();
+
+        String topics = questions.stream()
+            .map(item -> "- " + item.getQ())
+            .collect(Collectors.joining("\n"));
+
+        String raw = callModel("""
+            Analyse these questions from a customer's financial session:
+            %s
+
+            Extract any spending category filter and month filter the customer focused on.
+            Known categories: Groceries, Dining, Transport, Housing, Subscriptions, Health, Shopping, Savings, Income.
+            Known months in the data: September=9, October=10, November=11, year=2024.
+
+            Respond ONLY with this JSON (no markdown, no explanation):
+            {"category": "Groceries or null", "month": 11, "year": 2024}
+
+            Use JSON null (not the string "null") if no filter applies for that field.
+            If no specific filter is detected, return: {"category": null, "month": null, "year": null}
+            """.formatted(topics));
+
+        try {
+            String json = raw.replaceAll("```json|```", "").trim();
+            var node = objectMapper.readTree(json);
+            var filter = new com.abnamro.smartreporting.model.ReportFilter();
+            if (!node.get("category").isNull()) filter.setCategory(node.get("category").asText());
+            if (!node.get("month").isNull())    filter.setMonth(node.get("month").asInt());
+            if (!node.get("year").isNull())     filter.setYear(node.get("year").asInt());
+            return filter;
+        } catch (Exception e) {
+            log.warn("Could not parse filter response: {}", raw);
+            return new com.abnamro.smartreporting.model.ReportFilter();
+        }
+    }
+
+    /**
      * Generate a short session intro (2 sentences max) based on what the user asked.
      */
     public String generateSessionIntro(List<com.abnamro.smartreporting.model.ReportRequest.ConversationItem> questions) {

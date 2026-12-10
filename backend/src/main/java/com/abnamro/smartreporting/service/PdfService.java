@@ -1,7 +1,9 @@
 package com.abnamro.smartreporting.service;
 
 import com.abnamro.smartreporting.model.AnalysisResult;
+import com.abnamro.smartreporting.model.ReportFilter;
 import com.abnamro.smartreporting.model.ReportRequest;
+import com.abnamro.smartreporting.model.Transaction;
 import com.lowagie.text.*;
 import com.lowagie.text.pdf.*;
 import lombok.RequiredArgsConstructor;
@@ -11,9 +13,13 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -43,15 +49,41 @@ public class PdfService {
         return generateReport(null);
     }
 
-    /** POST endpoint — includes session Q&A */
+    /** POST endpoint — includes session Q&A and smart filtering */
     public byte[] generateReport(ReportRequest request) {
         AnalysisResult result = transactionService.analyze();
         List<ReportRequest.ConversationItem> questions =
             (request != null && request.getQuestions() != null) ? request.getQuestions() : List.of();
-        return buildPdf(result, questions);
+
+        ReportFilter filter = questions.isEmpty() ? new ReportFilter() : aiService.extractFilters(questions);
+        List<Transaction> allTransactions = transactionService.getTransactions();
+        List<Transaction> filtered = applyFilter(allTransactions, filter);
+
+        return buildPdf(result, questions, filter, filtered);
     }
 
-    private byte[] buildPdf(AnalysisResult result, List<ReportRequest.ConversationItem> questions) {
+    private List<Transaction> applyFilter(List<Transaction> all, ReportFilter filter) {
+        return all.stream()
+            .filter(t -> filter.getCategory() == null || filter.getCategory().equalsIgnoreCase(t.getCategory()))
+            .filter(t -> filter.getMonth() == null || t.getDate().getMonthValue() == filter.getMonth())
+            .filter(t -> filter.getYear() == null  || t.getDate().getYear() == filter.getYear())
+            .collect(Collectors.toList());
+    }
+
+    private String filterLabel(ReportFilter filter) {
+        if (filter.getCategory() == null && filter.getMonth() == null) return null;
+        StringBuilder sb = new StringBuilder("Filtered: ");
+        if (filter.getCategory() != null) sb.append(filter.getCategory()).append(" ");
+        if (filter.getMonth() != null) {
+            String monthName = Month.of(filter.getMonth()).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+            sb.append(monthName);
+            if (filter.getYear() != null) sb.append(" ").append(filter.getYear());
+        }
+        return sb.toString().trim();
+    }
+
+    private byte[] buildPdf(AnalysisResult result, List<ReportRequest.ConversationItem> questions,
+                            ReportFilter filter, List<Transaction> filteredTransactions) {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             Document doc = new Document(PageSize.A4, 40, 40, 40, 60);
             PdfWriter writer = PdfWriter.getInstance(doc, baos);
@@ -60,6 +92,13 @@ public class PdfService {
 
             addHeader(doc, result);
             doc.add(Chunk.NEWLINE);
+
+            // Filter badge — show when active
+            String label = filterLabel(filter);
+            if (label != null) {
+                addBoxedText(doc, label, new Color(100, 149, 237));
+                doc.add(Chunk.NEWLINE);
+            }
 
             // Session intro — only if user asked questions
             if (!questions.isEmpty()) {
@@ -70,15 +109,23 @@ public class PdfService {
                 }
             }
 
-            addFinancialSummary(doc, result);
-            doc.add(Chunk.NEWLINE);
-            addSpendingBreakdown(doc, result);
-            doc.add(Chunk.NEWLINE);
-            addAiInsights(doc, result);
-            doc.add(Chunk.NEWLINE);
-            addSavingsAdvice(doc, result);
-            doc.add(Chunk.NEWLINE);
-            addGoalProjection(doc, result);
+            boolean isFiltered = filter.getCategory() != null || filter.getMonth() != null;
+
+            if (isFiltered) {
+                // Filtered view: transaction list + category totals for the filter
+                addFilteredTransactions(doc, filteredTransactions, filter);
+            } else {
+                // Full view: original sections
+                addFinancialSummary(doc, result);
+                doc.add(Chunk.NEWLINE);
+                addSpendingBreakdown(doc, result);
+                doc.add(Chunk.NEWLINE);
+                addAiInsights(doc, result);
+                doc.add(Chunk.NEWLINE);
+                addSavingsAdvice(doc, result);
+                doc.add(Chunk.NEWLINE);
+                addGoalProjection(doc, result);
+            }
 
             // Q&A section — only if user asked questions
             if (!questions.isEmpty()) {
@@ -93,6 +140,47 @@ public class PdfService {
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate PDF report", e);
         }
+    }
+
+    private void addFilteredTransactions(Document doc, List<Transaction> transactions, ReportFilter filter)
+            throws DocumentException {
+        // Summary totals
+        BigDecimal total = transactions.stream()
+            .filter(t -> t.getAmount().compareTo(BigDecimal.ZERO) < 0)
+            .map(t -> t.getAmount().abs())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        doc.add(sectionHeading("Transactions — " + filterLabel(filter)));
+
+        // Totals card
+        PdfPTable summary = new PdfPTable(2);
+        summary.setWidthPercentage(50);
+        summary.setHorizontalAlignment(Element.ALIGN_LEFT);
+        summary.setSpacingBefore(8);
+        addTableHeader(summary, "Transactions");
+        addTableHeader(summary, "Total Spent");
+        addTableRow(summary, String.valueOf(transactions.size()), "€" + total.setScale(2).toPlainString(), LIGHT_GREY);
+        doc.add(summary);
+        doc.add(Chunk.NEWLINE);
+
+        // Transaction list
+        PdfPTable table = new PdfPTable(3);
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(8);
+        table.setWidths(new float[]{2f, 4f, 2f});
+        addTableHeader(table, "Date");
+        addTableHeader(table, "Merchant");
+        addTableHeader(table, "Amount");
+
+        boolean shade = false;
+        for (Transaction t : transactions) {
+            Color bg = shade ? LIGHT_GREY : Color.WHITE;
+            addTableRow(table, t.getDate().toString(), t.getMerchant(),
+                (t.getAmount().compareTo(BigDecimal.ZERO) > 0 ? "+" : "") + "€" + t.getAmount().abs().setScale(2).toPlainString(),
+                bg);
+            shade = !shade;
+        }
+        doc.add(table);
     }
 
     private void addHeader(Document doc, AnalysisResult result) throws DocumentException {
@@ -238,6 +326,15 @@ public class PdfService {
 
     private void addTableRow(PdfPTable table, String col1, String col2, Color bg) {
         for (String val : new String[]{col1, col2}) {
+            PdfPCell cell = new PdfPCell(new Phrase(val, BODY_FONT));
+            cell.setBackgroundColor(bg);
+            cell.setPadding(7);
+            table.addCell(cell);
+        }
+    }
+
+    private void addTableRow(PdfPTable table, String col1, String col2, String col3, Color bg) {
+        for (String val : new String[]{col1, col2, col3}) {
             PdfPCell cell = new PdfPCell(new Phrase(val, BODY_FONT));
             cell.setBackgroundColor(bg);
             cell.setPadding(7);
