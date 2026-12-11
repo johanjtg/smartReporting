@@ -25,6 +25,18 @@ On top of that, it proactively flags things you might miss — duplicate charges
 
 Reporting is ABN AMRO's domain. We're not just showing data — we're making it actionable. This reduces support calls, builds customer trust, and gives people a reason to open their banking app beyond just checking their balance.
 
+And this is just day one.
+
+Imagine this running on real transaction data across millions of ABN AMRO customers. The assistant that knows you spent 30% more on energy this winter and suggests switching providers. The one that notices your salary went up and asks if you want to adjust your savings goal. The one that sees you've been paying for a gym membership for eight months without a single visit.
+
+Imagine a couple planning to buy a house — they open the app together, ask their questions, and walk out of that session with a shared PDF they can hand to their mortgage advisor the next morning. No spreadsheets. No manual calculations. Just clarity.
+
+Or a small business owner who asks "was November profitable?" and gets an answer in seconds, not after three hours in Excel.
+
+We talk about personalised banking. This is what it actually looks like — a bank that listens, remembers, and reports back in a way that makes sense to you.
+
+The foundation is here. The AI is live. The only thing missing is the data.
+
 Built on Azure OpenAI, Spring Boot, and deployed on Azure — in one hackathon day.
 
 ---
